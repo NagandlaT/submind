@@ -18,7 +18,6 @@ from app.services.http import make_http_client
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 
 STATE_COOKIE = "submind_oauth_state"
-DEMO_EMAIL = "demo@submind.local"
 
 
 def _set_session(response: Response, user: User) -> None:
@@ -94,11 +93,10 @@ def google_callback(request: Request, code: str | None = None, state: str | None
 def demo_login(response: Response, db: Session = Depends(get_db)):
     if not settings.DEMO_MODE:
         raise HTTPException(404, "Demo mode is disabled.")
-    user = db.scalar(select(User).where(User.email == DEMO_EMAIL))
-    if user is None:
-        user = User(email=DEMO_EMAIL, name="Demo User", is_demo=True)
-        db.add(user)
-        db.commit()
+    # Each visitor gets their own throwaway demo account, so demo sessions never see each other's edits.
+    user = User(email=f"demo-{secrets.token_hex(6)}@submind.local", name="Demo User", is_demo=True)
+    db.add(user)
+    db.commit()
     _set_session(response, user)
     return user
 

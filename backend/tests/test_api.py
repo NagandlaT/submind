@@ -5,7 +5,10 @@ import httpx
 import pytest
 from sqlalchemy import select
 
+from fastapi.testclient import TestClient
+
 from app.core.config import settings
+from app.main import app
 from app.core.security import create_access_token, decrypt_secret, encrypt_secret
 from app.models import ProcessedMessage, ScanRun, Subscription, SubscriptionEvent, User
 from tests.helpers import gmail_message
@@ -34,7 +37,8 @@ def test_protected_routes_require_login(client):
 
 def test_demo_login_sets_session_cookie(client):
     user = demo_login(client)
-    assert user["is_demo"] is True and user["email"] == "demo@submind.local"
+    assert user["is_demo"] is True and user["email"].endswith("@submind.local")
+    assert demo_login(TestClient(app))["id"] != user["id"]  # every visitor gets a fresh demo account
     assert settings.SESSION_COOKIE_NAME in client.cookies
     assert client.get("/api/me").json()["id"] == user["id"]
     client.post("/api/auth/logout")
